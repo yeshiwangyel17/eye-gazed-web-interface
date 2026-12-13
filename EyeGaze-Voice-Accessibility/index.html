@@ -1,0 +1,224 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eye-Gaze Accessibility System</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<header class="header">
+    <div>
+        <h1>Eye-Gaze Accessibility</h1>
+        <p>Accessible navigation for everyone</p>
+    </div>
+
+    <div class="voice-status">
+        <span id="voiceStatus">Voice control inactive</span>
+    </div>
+</header>
+
+<div class="layout">
+
+    <aside class="sidebar">
+        <h2>Navigation</h2>
+
+        <button data-page="dashboard">🏠 Dashboard</button>
+        <button data-page="browse">🌐 Browse Web</button>
+        <button data-page="search">🔍 Search</button>
+        <button data-page="keyboard">⌨ Virtual Keyboard</button>
+        <button data-page="settings">⚙ Accessibility Settings</button>
+        <button data-page="help">❓ Help</button>
+    </aside>
+
+    <main class="main-content">
+
+        <div class="voice-panel">
+            <div>
+                <h2>Voice Control</h2>
+                <p id="voiceMessage">
+                    Press the microphone and speak a command.
+                </p>
+            </div>
+
+            <button id="micButton" class="mic-button">
+                🎤 Start Listening
+            </button>
+        </div>
+
+        <div class="recognition-panel">
+            <p>Last recognised command:</p>
+            <strong id="recognisedText">None yet</strong>
+
+            <p>System response:</p>
+            <strong id="systemResponse">Ready</strong>
+        </div>
+
+        <!-- DASHBOARD -->
+
+        <section id="dashboard" class="page active">
+            <h2>Welcome to your Dashboard</h2>
+
+            <p>
+                Control this application using your voice
+                or the navigation buttons.
+            </p>
+
+            <div class="card-grid">
+
+                <button class="feature-card" data-page="browse">
+                    🌐
+                    <h3>Browse Web</h3>
+                    <p>Access web browsing</p>
+                </button>
+
+                <button class="feature-card" data-page="search">
+                    🔍
+                    <h3>Search</h3>
+                    <p>Search for information</p>
+                </button>
+
+                <button class="feature-card" data-page="keyboard">
+                    ⌨
+                    <h3>Virtual Keyboard</h3>
+                    <p>Enter text</p>
+                </button>
+
+                <button class="feature-card" data-page="settings">
+                    ⚙
+                    <h3>Settings</h3>
+                    <p>Adjust accessibility</p>
+                </button>
+
+                <button class="feature-card" data-page="help">
+                    ❓
+                    <h3>Help</h3>
+                    <p>Get assistance</p>
+                </button>
+
+            </div>
+        </section>
+
+        <!-- BROWSE -->
+
+        <section id="browse" class="page">
+            <h2>Browse Web</h2>
+            <p>Enter a website address to open it.</p>
+
+            <input id="websiteInput"
+                   placeholder="https://example.com">
+
+            <button id="openWebsite">Open Website</button>
+        </section>
+
+        <!-- SEARCH -->
+
+        <section id="search" class="page">
+            <h2>Search Information</h2>
+
+            <input id="searchInput"
+                   placeholder="What would you like to search?">
+
+            <button id="searchButton">Search</button>
+
+            <p id="searchMessage"></p>
+        </section>
+
+        <!-- KEYBOARD -->
+
+        <section id="keyboard" class="page">
+            <h2>Virtual Keyboard</h2>
+
+            <input id="keyboardInput"
+                   placeholder="Your text appears here">
+
+            <div id="keyboardKeys" class="keyboard"></div>
+
+            <button id="clearKeyboard">Clear</button>
+        </section>
+
+        <!-- SETTINGS -->
+
+        <section id="settings" class="page">
+            <h2>Accessibility Settings</h2>
+
+            <div class="setting">
+                <label for="fontSize">
+                    Adjust Text Size
+                </label>
+
+                <input type="range"
+                       id="fontSize"
+                       min="14"
+                       max="30"
+                       value="18">
+
+                <span id="fontValue">18px</span>
+            </div>
+
+            <div class="setting">
+                <label for="dwellTime">
+                    Adjust Dwell Time
+                </label>
+
+                <input type="range"
+                       id="dwellTime"
+                       min="1"
+                       max="5"
+                       value="2">
+
+                <span id="dwellValue">2 seconds</span>
+            </div>
+
+            <div class="setting">
+                <label>High Contrast Mode</label>
+
+                <button id="contrastButton">
+                    Enable High Contrast
+                </button>
+            </div>
+        </section>
+
+        <!-- HELP -->
+
+        <section id="help" class="page">
+            <h2>Help and Instructions</h2>
+
+            <p>Use the microphone to speak commands.</p>
+
+            <ul>
+                <li>Open dashboard</li>
+                <li>Browse web</li>
+                <li>Search</li>
+                <li>Open keyboard</li>
+                <li>Open settings</li>
+                <li>Help</li>
+                <li>Go back</li>
+                <li>Stop listening</li>
+            </ul>
+
+            <p>
+                You can also navigate using the buttons
+                on the left.
+            </p>
+        </section>
+
+        <!-- CONFIRMATION -->
+
+        <div id="confirmationBox" class="confirmation" hidden>
+            <h3>Confirm Action</h3>
+            <p id="confirmationText"></p>
+
+            <button id="confirmYes">Yes</button>
+            <button id="confirmNo">No</button>
+        </div>
+
+    </main>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
