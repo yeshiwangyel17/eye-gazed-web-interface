@@ -1,6 +1,113 @@
-const $=id=>document.getElementById(id);let active=false,starting=false,calibrating=false,calToken=0,dwell=2000,target=null,since=0,last=0,activated=false,smooth=null,recognition,recorder,stream,recordingURL;const pages=['Home','Browse Web','Eye Calibration','Accessibility Settings','Voice Recording','Help'];const icons=['⌂','🌐','◎','⚙','🎙','?'];let current='Home';const button=(id,label,cls='')=>`<button id="${id}" class="${cls}">${label}</button>`;function say(t){if('speechSynthesis' in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t))}}function msg(t){$('message').textContent=t}function render(page){current=page;reset();$('nav').innerHTML=pages.map((p,i)=>`<button data-page="${p}" class="${p===page?'active':''}">${icons[i]} &nbsp; ${p}</button>`).join('');let html='';if(page==='Home')html='<h1>Welcome to Eye Gaze</h1><p>Explore the web using your eyes and voice.</p><div class="actions">'+button('start','▶ Start eye tracking')+button('calibrate','◎ Calibrate eyes','secondary')+'</div><div class="tiles">'+pages.slice(1).map((p,i)=>`<button class="tile" data-page="${p}">${icons[i+1]} &nbsp; ${p}<small>${['Search and explore online','Improve gaze accuracy','Personalise your experience','Record audio notes','Learn how to use the interface'][i]}</small></button>`).join('')+'</div>';if(page==='Browse Web')html='<h1>Browse the web</h1><p>Say “search for” followed by your search terms.</p><div class="panel"><input id="query" placeholder="Optional typed search" aria-label="Search terms"><div class="actions">'+button('search','Search web')+button('dictate','🎙 Voice search')+'</div></div><div class="tiles"><a class="action tile" href="https://www.google.com" target="_blank" rel="noopener">Google</a><a class="action tile" href="https://www.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a></div><p>External websites open separately and are not controlled by this prototype.</p>';if(page==='Eye Calibration')html='<h1>Eye calibration</h1><div class="panel"><p>Sit comfortably, keep your face evenly lit, and follow nine orange targets with your eyes.</p><div class="actions">'+button('start','Start tracking')+button('calibrate','Begin nine-point calibration')+'</div></div>';if(page==='Accessibility Settings')html='<h1>Accessibility settings</h1><div class="panel"><h2>Dwell time</h2><p id="duration">'+dwell/1000+' seconds</p><div class="actions">'+button('less','− Shorter')+button('more','+ Longer')+'</div></div><div class="panel"><h2>Display</h2><div class="actions">'+button('contrast','Toggle high contrast')+button('larger','Larger text')+button('smaller','Smaller text')+'</div></div>';if(page==='Voice Recording')html='<h1>Voice recording</h1><div class="panel"><p>Record a spoken note and play it back locally.</p><div class="actions">'+button('record','Start recording')+button('finish','Stop recording')+'</div><audio id="audio" controls></audio><p><a id="download" hidden>Save recording</a></p></div>';if(page==='Help')html='<h1>Help and instructions</h1><div class="panel"><h2>Getting started</h2><p>1. Allow camera access and start tracking.<br>2. Complete eye calibration.<br>3. Look at a button until the dwell indicator fills.<br>4. Enable voice control to speak commands.</p><h2>Voice commands</h2><p>Home · Browse web · Eye calibration · Settings · Help · Start tracking · Stop tracking · Start calibration · Cancel calibration · Search for [topic] · Start recording · Stop recording</p></div>'; $('page').innerHTML=html;msg('');const bind=(id,fn)=>{if($(id))$(id).onclick=fn};bind('start',start);bind('calibrate',calibrate);bind('search',()=>search($('query').value));bind('dictate',voice);bind('less',()=>changeDwell(-500));bind('more',()=>changeDwell(500));bind('contrast',()=>document.body.classList.toggle('contrast'));bind('larger',()=>font(2));bind('smaller',()=>font(-2));bind('record',record);bind('finish',finish);if(page==='Voice Recording'&&recordingURL)showAudio()}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(b)render(b.dataset.page)});function changeDwell(n){dwell=Math.max(500,Math.min(5000,dwell+n));$('duration').textContent=dwell/1000+' seconds'}function font(n){document.body.style.fontSize=Math.max(14,Math.min(30,parseFloat(getComputedStyle(document.body).fontSize)+n))+'px'}function reset(){if(target)target.classList.remove('focused');target=null;activated=false;since=0;last=0;$('pointer').style.setProperty('--progress','0%')}
-function gaze(data){if(!active||calibrating||!data||!Number.isFinite(data.x)||!Number.isFinite(data.y)){reset();$('pointer').hidden=true;smooth=null;return}const now=performance.now();if(last&&now-last>450)reset();smooth=smooth?{x:.65*smooth.x+.35*data.x,y:.65*smooth.y+.35*data.y}:{x:data.x,y:data.y};const {x,y}=smooth;const p=$('pointer');p.hidden=false;p.style.left=x+'px';p.style.top=y+'px';const b=document.elementFromPoint(x,y)?.closest('button:not(:disabled),a.action');if(!b){reset();return}if(b!==target){reset();target=b;since=now;b.classList.add('focused')}last=now;if(activated)return;const percent=Math.min(100,(now-since)/dwell*100);p.style.setProperty('--progress',percent+'%');if(percent>=100){activated=true;b.click()}}
-async function start(){if(active||starting)return;starting=true;try{if(!window.webgazer)throw Error('WebGazer library did not load');$('state').textContent='Starting camera…';webgazer.setGazeListener(gaze);await webgazer.begin();webgazer.removeMouseEventListeners?.();webgazer.showPredictionPoints?.(false);active=true;$('state').textContent='Tracking active';msg('Eye tracking started. Calibrate for best accuracy.')}catch(e){$('state').textContent='Tracking off';msg(e.message)}finally{starting=false}}async function stop(){if(starting){msg('Wait until initialization finishes.');return}cancel();active=false;reset();$('pointer').hidden=true;try{await window.webgazer?.end()}catch(e){msg(e.message)}$('state').textContent='Tracking off'}$('stop').onclick=stop;const wait=ms=>new Promise(r=>setTimeout(r,ms));function cancel(){calToken++;calibrating=false;$('cal').hidden=true;reset()}$('cancel').onclick=cancel;async function calibrate(){if(!active){msg('Start eye tracking first.');return}if(calibrating)return;if(typeof webgazer.recordScreenPosition!=='function'){msg('This WebGazer version does not expose the calibration API.');return}calibrating=true;const token=++calToken;reset();$('pointer').hidden=true;$('cal').hidden=false;try{await webgazer.clearData?.();for(const [i,[a,b]] of [[.12,.25],[.5,.25],[.88,.25],[.12,.55],[.5,.55],[.88,.55],[.12,.85],[.5,.85],[.88,.85]].entries()){if(token!==calToken)return;const x=innerWidth*a,y=innerHeight*b;$('dot').style.left=x+'px';$('dot').style.top=y+'px';$('calmsg').textContent=`Look at the orange circle · ${i+1}/9`;say('Point '+(i+1));await wait(2000);for(let j=0;j<6;j++){if(token!==calToken)return;webgazer.recordScreenPosition(x,y,'click');await wait(250)}}msg('Calibration completed. Test accuracy before relying on gaze selection.');say('Calibration complete')}catch(e){msg('Calibration error: '+e.message)}finally{if(token===calToken)cancel()}}
-function search(q){if(!q?.trim()){msg('Say a search topic first.');return}const a=document.createElement('a');a.href='https://www.google.com/search?q='+encodeURIComponent(q);a.target='_blank';a.rel='noopener';a.className='action';a.textContent='Open search results';$('message').replaceChildren(a)}function voice(){if(recognition){recognition.stop();return}const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){msg('Speech recognition is unavailable in this browser. Try Chrome.');return}recognition=new R();recognition.lang='en-AU';recognition.continuous=true;recognition.onresult=e=>{const t=e.results[e.results.length-1][0].transcript.toLowerCase().trim();if(t.startsWith('search for ')){render('Browse Web');search(t.slice(11));return}const routes={'home':'Home','browse web':'Browse Web','eye calibration':'Eye Calibration','settings':'Accessibility Settings','help':'Help','voice recording':'Voice Recording'};if(routes[t])render(routes[t]);else if(t==='start tracking')start();else if(t==='stop tracking')stop();else if(t==='start calibration')calibrate();else if(t==='cancel calibration')cancel();else if(t==='start recording'){render('Voice Recording');record()}else if(t==='stop recording')finish();else msg('Heard: '+t)};recognition.onerror=e=>msg('Voice error: '+e.error);recognition.onend=()=>{recognition=null;$('voice').textContent='🎙 Voice control'};try{recognition.start();$('voice').textContent='🎙 Listening…'}catch(e){recognition=null;msg(e.message)}}$('voice').onclick=voice;
-async function record(){if(recorder?.state==='recording')return;try{stream=await navigator.mediaDevices.getUserMedia({audio:true});recorder=new MediaRecorder(stream);const chunks=[];recorder.ondataavailable=e=>chunks.push(e.data);recorder.onstop=()=>{if(recordingURL)URL.revokeObjectURL(recordingURL);recordingURL=URL.createObjectURL(new Blob(chunks,{type:recorder.mimeType}));stream.getTracks().forEach(t=>t.stop());showAudio();msg('Recording ready')};recorder.start();msg('Recording…')}catch(e){stream?.getTracks().forEach(t=>t.stop());msg(e.message)}}function finish(){if(recorder?.state==='recording')recorder.stop()}function showAudio(){if(!$('audio'))return;$('audio').src=recordingURL;$('download').href=recordingURL;$('download').download='voice-note.'+(recorder?.mimeType.includes('mp4')?'m4a':'webm');$('download').hidden=false}render('Home');
+/**
+ * Runs one nine-point calibration for the Camera setup screen. main.js creates an
+ * attempt when Calibrate is pressed and discards it on completion, resize or Stop.
+ * The attempt owns the order of points, the confirmation time and the accepted
+ * frame count. The camera session owns the samples in WebGazer’s regressor.
+ */
+
+// Start at the centre to learn the initial lid/head reference, then visit the perimeter.
+// Each pair is a percentage of the visible browser viewport, independent of page scroll.
+export const POINTS_PERCENT = [[50, 50], [10, 10], [50, 10], [90, 10], [90, 50], [90, 90], [50, 90], [10, 90], [10, 50]];
+export const SAMPLES_PER_POINT = 6;
+const LAYOUT_SETTLE_MS = 300;
+
+/** A confirmed fixation advances after six usable video frames, for 54 labels in total. */
+export class Calibration {
+  /**
+   * Displays and focuses the first point of a new attempt.
+   * @param {HTMLButtonElement} point The visible button reused at each position.
+   * @param {Function} recordSample Receives a usable camera observation and [x, y] in viewport CSS pixels.
+   * @param {Function} report Updates the screen’s live status with a title and guidance.
+   */
+  constructor(point, recordSample, report) {
+    this.point = point;
+    this.recordSample = recordSample;
+    this.report = report;
+    this.pointIndex = 0;
+    this.stableAfterMs = 0;
+    this.showPoint();
+  }
+
+  /** Move the same button to the next fixation. Require a new confirmation at each point. */
+  showPoint() {
+    this.confirmedAtMs = null;
+    this.sampleCount = 0;
+    const [horizontal, vertical] = POINTS_PERCENT[this.pointIndex];
+    this.point.style.left = horizontal + '%';
+    this.point.style.top = vertical + '%';
+    this.point.dataset.horizontal = 'centre';
+    if (horizontal === 10) this.point.dataset.horizontal = 'left';
+    if (horizontal === 90) this.point.dataset.horizontal = 'right';
+    this.lastBounds = this.point.getBoundingClientRect();
+    document.querySelector('#calibration-progress').textContent = 'Point ' + (this.pointIndex + 1) + ' of ' + POINTS_PERCENT.length;
+    this.point.classList.remove('collecting');
+    this.point.querySelector('span').textContent = 'Confirm';
+    this.point.setAttribute('aria-label', 'Confirm calibration point ' + (this.pointIndex + 1));
+    this.point.focus({ preventScroll: true });
+    this.describePoint();
+  }
+
+  /** Restore the appropriate instruction after a missing face returns to the camera. */
+  describePoint() {
+    if (this.confirmedAtMs === null) {
+      const progress = 'Calibration · ' + (this.pointIndex + 1) + ' of ' + POINTS_PERCENT.length;
+      this.report(progress, 'Look at the cross. You or a helper can click it or press Enter, then keep looking until it moves.');
+    } else {
+      this.report('Hold your gaze', 'Keep looking at this cross while ' + SAMPLES_PER_POINT + ' camera frames are collected.');
+    }
+  }
+
+  /** Pause through a moving sharing bar. Frames presented before the final settled position cannot label it. */
+  pauseForLayout() {
+    this.lastBounds = this.point.getBoundingClientRect();
+    this.stableAfterMs = performance.now() + LAYOUT_SETTLE_MS;
+  }
+
+  get hasStarted() {
+    return this.pointIndex > 0 || this.confirmedAtMs !== null;
+  }
+
+  /** Arm this point once. A native button click from mouse, Enter or Space follows this path. */
+  confirm() {
+    if (this.confirmedAtMs !== null) return;
+    this.confirmedAtMs = performance.now();
+    this.point.classList.add('collecting');
+    this.point.querySelector('span').textContent = 'Hold gaze';
+    this.describePoint();
+  }
+
+  /**
+   * Accept one fresh, usable observation from main.js while calibration is active.
+   * @param {object} observation Aligned eye patches and measured face geometry from the same frame.
+   * @param {number} frameTimeMs When Chrome presented the frame, in performance-clock milliseconds.
+   * @returns {boolean} True when the final sample of the final point has been stored.
+   */
+  collectSample(observation, frameTimeMs) {
+    const bounds = this.point.getBoundingClientRect();
+    if (['x', 'y', 'width', 'height'].some(key => Math.abs(bounds[key] - this.lastBounds[key]) > 0.1)) {
+      this.pauseForLayout();
+    }
+    if (frameTimeMs <= this.stableAfterMs) {
+      this.report('Position settling', 'Keep looking at the cross. Sampling resumes when the window settles.');
+      return false;
+    }
+    this.describePoint();
+    // An inference that started before confirmation may finish after the button press.
+    // Its eyes could still be looking at the previous point.
+    if (this.confirmedAtMs === null || frameTimeMs <= this.confirmedAtMs) return false;
+
+    // The centre of the cross is the intended fixation, in viewport CSS pixels.
+    // The caller adds only the measured sharing-bar inset to this centre. Page scroll,
+    // the old panel origin and Retina scale never enter the training label.
+    const center = [bounds.left + bounds.width / 2, bounds.top + bounds.height / 2];
+    this.recordSample(observation, center);
+    this.sampleCount += 1;
+    this.point.querySelector('span').textContent = this.sampleCount + ' / ' + SAMPLES_PER_POINT;
+    if (this.sampleCount < SAMPLES_PER_POINT) return false;
+
+    this.pointIndex += 1;
+    if (this.pointIndex === POINTS_PERCENT.length) return true;
+    this.showPoint();
+    return false;
+  }
+}
